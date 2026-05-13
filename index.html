@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bounce Clone</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #222;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden; /* Prevent scrolling on mobile */
+        }
+
+        #game-container {
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            overflow: hidden;
+            background-color: #1a1a1a;
+        }
+
+        canvas {
+            display: block;
+            background-color: #87CEEB; /* Sky blue background */
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            z-index: 10;
+        }
+
+        .menu-card {
+            background: rgba(25, 25, 30, 0.85);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+            max-width: 90%;
+            width: 450px;
+            transform: translateY(0);
+            animation: floatIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes floatIn {
+            from { opacity: 0; transform: translateY(30px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #00C9FF 0%, #92FE9D 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 900;
+            filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.3));
+        }
+
+        .instructions {
+            font-size: 1rem;
+            color: #d1d5db;
+            margin-bottom: 24px;
+            line-height: 1.6;
+        }
+        
+        .instructions strong {
+            color: #fff;
+            background: rgba(255,255,255,0.1);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .ai-text {
+            font-style: normal;
+            color: #a8ff78;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 16px 20px;
+            border-radius: 12px;
+            border-left: 4px solid #a8ff78;
+            margin-bottom: 24px;
+            font-size: 1rem;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+            font-family: 'Courier New', Courier, monospace;
+            min-height: 3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.4;
+        }
+
+        button {
+            padding: 14px 36px;
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: white;
+            background: linear-gradient(135deg, #FF416C 0%, #FF4B2B 100%);
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow: 0 8px 20px -6px rgba(255, 75, 43, 0.8);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 12px 25px -6px rgba(255, 75, 43, 0.9);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #333;
+            text-shadow: 1px 1px 2px white;
+            z-index: 5;
+        }
+
+        /* Mobile controls */
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-sizing: border-box;
+            pointer-events: none; /* Let touches pass through to buttons */
+            z-index: 5;
+        }
+
+        .control-btn {
+            pointer-events: auto;
+            width: 60px;
+            height: 60px;
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        
+        .control-btn:active {
+            background-color: rgba(255, 255, 255, 0.6);
+        }
+
+        .left-controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .right-controls {
+            display: flex;
+        }
+
+        @media (min-width: 768px) {
+            #mobile-controls {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="hud" class="hidden">
+            <span id="score-display">Score: 0</span>
+            <span id="rings-display">Rings: 0/3</span>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <div id="start-screen" class="ui-layer">
+            <div class="menu-card">
+                <h1>BOUNCE</h1>
+                <p id="ai-start-text" class="ai-text">Summoning the Game Master...</p>
+                <p class="instructions">Use <strong>Arrow Keys</strong> or <strong>A/D</strong> to move.<br>Use <strong>Up/W/Space</strong> to jump.<br>Collect all rings to open the portal.<br>Avoid the saw blades and spikes!</p>
+                <button id="start-btn">Start Game</button>
+            </div>
+        </div>
+
+        <div id="game-over-screen" class="ui-layer hidden">
+            <div class="menu-card">
+                <h1>Game Over</h1>
+                <p id="final-score" class="instructions" style="font-size: 1.5rem; color: #fff; font-weight: bold;">Score: 0</p>
+                <p id="ai-death-text" class="ai-text"></p>
+                <button id="restart-btn">Try Again</button>
+            </div>
+        </div>
+        
+        <div id="victory-screen" class="ui-layer hidden">
+            <div class="menu-card">
+                <h1>Victory!</h1>
+                <p id="ai-win-text" class="ai-text"></p>
+                <button id="next-level-btn">Play Again</button>
+            </div>
+        </div>
+
+        <div id="mobile-controls" class="hidden">
+            <div class="left-controls">
+                <div class="control-btn" id="btn-left">◀</div>
+                <div class="control-btn" id="btn-right">▶</div>
+            </div>
+            <div class="right-controls">
+                <div class="control-btn" id="btn-jump">▲</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // UI Elements
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const victoryScreen = document.getElementById('victory-screen');
+        const hud = document.getElementById('hud');
+        const scoreDisplay = document.getElementById('score-display');
+        const ringsDisplay = document.getElementById('rings-display');
+        const mobileControls = document.getElementById('mobile-controls');
+
+        // AI Text Elements
+        const aiStartText = document.getElementById('ai-start-text');
+        const aiDeathText = document.getElementById('ai-death-text');
+        const aiWinText = document.getElementById('ai-win-text');
+
+        // Gemini API Setup
+        async function fetchGeminiText(prompt) {
+            const apiKey = ""; // API key is automatically provided by Canvas runtime
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: {
+                    parts: [{ text: "You are the snarky, theatrical Game Master of a 2D platformer game called Bounce. Keep your responses to a maximum of 2 short sentences. Be creative and flavorful." }]
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                if (result.candidates && result.candidates.length > 0) {
+                    return result.candidates[0].content.parts[0].text;
+                }
+                return "The Game Master is currently meditating. Please try again.";
+            } catch (e) {
+                console.error("Gemini API Error:", e);
+                return "The connection to the Game Master's realm was severed.";
+            }
+        }
+
+        // Initialize Start Screen AI Text
+        fetchGeminiText("Give a short, 1-sentence epic welcome to a bouncing red ball hero starting a dangerous quest across spikes and floating platforms to collect rings.").then(text => {
+            if(aiStartText) aiStartText.innerText = text;
+        });
+
+        // Buttons
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('restart-btn').addEventListener('click', startGame);
+        document.getElementById('next-level-btn').addEventListener('click', startGame);
+
+        // Adjust canvas size for responsiveness
+        function resizeCanvas() {
+            const container = document.getElementById('game-container');
+            let w = window.innerWidth * 0.9;
+            let h = window.innerHeight * 0.9;
+            
+            // Maintain aspect ratio (4:3)
+            if (w / h > 800 / 600) {
+                w = h * (800 / 600);
+            } else {
+                h = w * (600 / 800);
+            }
+            
+            // Max size
+            if (w > 800) { w = 800; h = 600; }
+            
+            canvas.style.width = `${w}px`;
+            canvas.style.height = `${h}px`;
+            container.style.width = `${w}px`;
+            container.style.height = `${h}px`;
+
+            // Show mobile controls on small screens
+            if (window.innerWidth < 768) {
+                mobileControls.classList.remove('hidden');
+            } else {
+                mobileControls.classList.add('hidden');
+            }
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        const GRAVITY = 0.4;
+        const FRICTION = 0.8;
+        const TERMINAL_VELOCITY = 15;
+        const BOUNCE_FACTOR = -0.7;
+        const MOVE_SPEED = 4;
+        const MAX_H_SPEED = 6;
+
+        let gameState = 'start'; // start, playing, gameover, victory
+        let animationId;
+        let score = 0;
+        let ringsCollected = 0;
+        let totalRings = 0;
+
+        const camera = {
+            x: 0,
+            y: 0,
+            width: canvas.width,
+            height: canvas.height
+        };
+
+        class Ball {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 15;
+                this.vx = 0;
+                this.vy = 0;
+                this.color = '#ff0000';
+                this.isJumping = false;
+                this.mass = 1;
+                this.grounded = false;
+            }
+
+            update(keys) {
+                // Horizontal Movement
+                if (keys.left) {
+                    this.vx -= 0.5;
+                } else if (keys.right) {
+                    this.vx += 0.5;
+                } else {
+                    // Apply friction
+                    this.vx *= FRICTION;
+                }
+
+                // Cap horizontal speed
+                if (Math.abs(this.vx) > MAX_H_SPEED) {
+                    this.vx = (this.vx > 0 ? 1 : -1) * MAX_H_SPEED;
+                }
+
+                // Jump logic if resting on ground
+                if (keys.jump && this.grounded) {
+                    this.vy = -12;
+                    this.grounded = false;
+                }
+
+                // Apply Gravity
+                this.vy += GRAVITY;
+                
+                // Cap vertical speed
+                if (this.vy > TERMINAL_VELOCITY) {
+                    this.vy = TERMINAL_VELOCITY;
+                }
+
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw(ctx, camX, camY) {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x - camX, this.y - camY, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Draw a highlight for 3D effect
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.beginPath();
+                ctx.arc(this.x - camX - 4, this.y - camY - 4, this.radius / 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Platform {
+            constructor(x, y, w, h, type = 'normal') {
+                this.x = x;
+                this.y = y;
+                this.w = w;
+                this.h = h;
+                this.type = type;
+            }
+            draw(ctx, camX, camY) {
+                ctx.fillStyle = this.type === 'bouncy' ? '#00fa9a' : '#8B4513';
+                ctx.fillRect(this.x - camX, this.y - camY, this.w, this.h);
+                ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                ctx.strokeRect(this.x - camX, this.y - camY, this.w, this.h);
+            }
+        }
+
+        class Spike {
+            constructor(x, y, w, h) {
+                this.x = x;
+                this.y = y;
+                this.w = w;
+                this.h = h;
+            }
+            draw(ctx, camX, camY) {
+                ctx.fillStyle = '#808080';
+                ctx.beginPath();
+                ctx.moveTo(this.x - camX + this.w/2, this.y - camY);
+                ctx.lineTo(this.x - camX + this.w, this.y - camY + this.h);
+                ctx.lineTo(this.x - camX, this.y - camY + this.h);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        class Ring {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 12;
+                this.collected = false;
+                this.hoverOffset = 0;
+            }
+            update() {
+                this.hoverOffset = Math.sin(Date.now() / 200) * 5;
+            }
+            draw(ctx, camX, camY) {
+                if (this.collected) return;
+                ctx.strokeStyle = '#FFD700';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(this.x - camX, this.y - camY + this.hoverOffset, this.radius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        class Portal {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 30;
+                this.active = false;
+                this.angle = 0;
+            }
+            update() {
+                this.angle += 0.05;
+            }
+            draw(ctx, camX, camY) {
+                if (!this.active) return;
+                ctx.save();
+                ctx.translate(this.x - camX, this.y - camY);
+                ctx.rotate(this.angle);
+                for(let i=0; i<4; i++) {
+                    ctx.rotate(Math.PI/2);
+                    ctx.fillStyle = i%2===0 ? '#9370DB' : '#4B0082';
+                    ctx.beginPath();
+                    ctx.arc(10, 0, this.radius - 5, 0, Math.PI);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        class MovingObstacle {
+            constructor(x, y, endX, endY, radius, speed) {
+                this.startX = x;
+                this.startY = y;
+                this.endX = endX;
+                this.endY = endY;
+                this.x = x;
+                this.y = y;
+                this.radius = radius;
+                this.speed = speed;
+                this.direction = 1; // 1 for forward, -1 for backward
+                this.angle = 0; // For spinning animation
+            }
+
+            update() {
+                // Move towards target
+                const targetX = this.direction === 1 ? this.endX : this.startX;
+                const targetY = this.direction === 1 ? this.endY : this.startY;
+
+                const dx = targetX - this.x;
+                const dy = targetY - this.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+
+                if (dist < this.speed) {
+                    // Reached endpoint, reverse direction
+                    this.x = targetX;
+                    this.y = targetY;
+                    this.direction *= -1;
+                } else {
+                    this.x += (dx / dist) * this.speed;
+                    this.y += (dy / dist) * this.speed;
+                }
+
+                this.angle += 0.2; // spin the saw blade
+            }
+
+            draw(ctx, camX, camY) {
+                ctx.save();
+                ctx.translate(this.x - camX, this.y - camY);
+                ctx.rotate(this.angle);
+
+                // Draw saw blade base
+                ctx.fillStyle = '#666';
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Draw saw teeth
+                ctx.fillStyle = '#A9A9A9';
+                for (let i = 0; i < 8; i++) {
+                    ctx.rotate((Math.PI * 2) / 8);
+                    ctx.beginPath();
+                    ctx.moveTo(this.radius * 0.8, -this.radius * 0.2);
+                    ctx.lineTo(this.radius * 1.2, 0);
+                    ctx.lineTo(this.radius * 0.8, this.radius * 0.2);
+                    ctx.fill();
+                }
+                
+                // Draw center pin
+                ctx.fillStyle = '#222';
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        let player;
+        let platforms = [];
+        let spikes = [];
+        let movingObstacles = [];
+        let rings = [];
+        let portal;
+
+        function loadLevel() {
+            player = new Ball(100, 300);
+            
+            platforms = [
+                // Start area
+                new Platform(50, 400, 300, 40),
+                new Platform(450, 450, 150, 40, 'bouncy'),
+                
+                // First obstacle stretch
+                new Platform(700, 350, 400, 40),
+                new Platform(1200, 250, 200, 40),
+                new Platform(1500, 350, 150, 40),
+                
+                // Middle section with tricky jumps
+                new Platform(1800, 450, 350, 40),
+                new Platform(2300, 500, 100, 40, 'bouncy'),
+                new Platform(2550, 300, 300, 40),
+                
+                // Long danger zone
+                new Platform(3000, 400, 500, 40),
+                new Platform(3650, 500, 150, 40, 'bouncy'),
+                new Platform(3950, 350, 200, 40),
+                
+                // Final stretch to the finish line
+                new Platform(4300, 450, 400, 40)
+            ];
+
+            spikes = [
+                // Spikes on first stretch
+                new Spike(800, 320, 30, 30),
+                new Spike(850, 320, 30, 30),
+                new Spike(1000, 320, 30, 30),
+                
+                // Spikes on middle section
+                new Spike(1900, 420, 30, 30),
+                new Spike(1950, 420, 30, 30),
+                new Spike(2050, 420, 30, 30),
+                
+                // Spikes on tricky jumps
+                new Spike(2650, 270, 30, 30),
+                new Spike(2750, 270, 30, 30),
+                new Spike(3100, 370, 30, 30),
+                new Spike(3250, 370, 30, 30),
+                new Spike(3400, 370, 30, 30)
+            ];
+
+            movingObstacles = [
+                // Horizontal saw spanning a gap
+                new MovingObstacle(1400, 250, 1500, 250, 20, 2),
+                // Vertical moving saw that requires precise timing
+                new MovingObstacle(2925, 150, 2925, 450, 25, 3.5),
+                // Horizontal moving saw above a bounce pad
+                new MovingObstacle(3650, 300, 3950, 300, 20, 4)
+            ];
+
+            rings = [
+                new Ring(200, 350),
+                new Ring(525, 250),
+                new Ring(1300, 150),
+                new Ring(1600, 250),
+                new Ring(1975, 300),
+                new Ring(2350, 250),
+                new Ring(2700, 180),
+                new Ring(3250, 280),
+                new Ring(3725, 200),
+                new Ring(4050, 250)
+            ];
+
+            totalRings = rings.length;
+            
+            // Finish line at the very end
+            portal = new Portal(4500, 410);
+        }
+
+        const keys = { left: false, right: false, jump: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') keys.jump = true;
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') keys.jump = false;
+        });
+
+        // Touch controls
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+        const btnJump = document.getElementById('btn-jump');
+
+        // Prevent default touch behaviors (like scrolling) on game buttons
+        const touchOptions = { passive: false };
+        
+        function handleTouch(elem, isDown, keyProp) {
+            elem.addEventListener('touchstart', (e) => { e.preventDefault(); keys[keyProp] = isDown; }, touchOptions);
+            elem.addEventListener('touchend', (e) => { e.preventDefault(); keys[keyProp] = !isDown; }, touchOptions);
+            elem.addEventListener('mousedown', (e) => { keys[keyProp] = isDown; });
+            elem.addEventListener('mouseup', (e) => { keys[keyProp] = !isDown; });
+            elem.addEventListener('mouseleave', (e) => { keys[keyProp] = !isDown; });
+        }
+
+        handleTouch(btnLeft, true, 'left');
+        handleTouch(btnRight, true, 'right');
+        handleTouch(btnJump, true, 'jump');
+
+        function checkCollisions() {
+            // Platform Collisions
+            player.grounded = false;
+
+            for (let p of platforms) {
+                // Find closest point on rectangle to circle
+                let testX = player.x;
+                let testY = player.y;
+
+                if (player.x < p.x) testX = p.x;      // left edge
+                else if (player.x > p.x + p.w) testX = p.x + p.w;   // right edge
+
+                if (player.y < p.y) testY = p.y;      // top edge
+                else if (player.y > p.y + p.h) testY = p.y + p.h;   // bottom edge
+
+                let distX = player.x - testX;
+                let distY = player.y - testY;
+                let distance = Math.sqrt((distX * distX) + (distY * distY));
+
+                if (distance <= player.radius) {
+                    // Collision occurred
+                    
+                    // Determine collision normal (which side we hit)
+                    // Simplistic approach based on velocity and position
+                    
+                    // Hitting top of platform
+                    if (player.vy > 0 && player.y < p.y) {
+                        player.y = p.y - player.radius;
+                        if (p.type === 'bouncy') {
+                            player.vy = player.vy * BOUNCE_FACTOR * 1.5; // Extra bounce
+                            // Minimum bounce height
+                            if (player.vy > -10) player.vy = -12;
+                        } else {
+                            player.vy = player.vy * BOUNCE_FACTOR;
+                        }
+                        
+                        // If bounce is very small, stick to ground
+                        if (Math.abs(player.vy) < 1.5) {
+                            player.vy = 0;
+                            player.grounded = true;
+                        } else if (keys.jump && p.type !== 'bouncy') {
+                            // Boost bounce if jump is held
+                            player.vy -= 6;
+                        }
+                    } 
+                    // Hitting bottom of platform
+                    else if (player.vy < 0 && player.y > p.y + p.h) {
+                        player.y = p.y + p.h + player.radius;
+                        player.vy *= -0.5; // lose momentum
+                    }
+                    // Hitting sides
+                    else {
+                        if (player.vx > 0) { // moving right
+                            player.x = p.x - player.radius;
+                        } else if (player.vx < 0) { // moving left
+                            player.x = p.x + p.w + player.radius;
+                        }
+                        player.vx *= -0.5; // bounce off wall
+                    }
+                }
+            }
+
+            // Moving Obstacle Collisions
+            for (let m of movingObstacles) {
+                let dx = player.x - m.x;
+                let dy = player.y - m.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                // 0.9 provides slight leniency so you don't die just barely grazing the teeth
+                if (dist < player.radius + m.radius * 0.9) { 
+                    die('saw');
+                }
+            }
+
+            // Ring Collisions
+            for (let r of rings) {
+                if (!r.collected) {
+                    let dx = player.x - r.x;
+                    let dy = player.y - r.y;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    
+                    if (dist < player.radius + r.radius) {
+                        r.collected = true;
+                        ringsCollected++;
+                        score += 100;
+                        updateHUD();
+                        
+                        if (ringsCollected === totalRings) {
+                            portal.active = true;
+                        }
+                    }
+                }
+            }
+
+            // Portal Collision
+            if (portal.active) {
+                let dx = player.x - portal.x;
+                let dy = player.y - portal.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                
+                if (dist < player.radius + portal.radius - 10) {
+                    win();
+                }
+            }
+
+            // Fall off world
+            if (player.y > 1500) {
+                die('void');
+            }
+        }
+
+        function updateCamera() {
+            // Center camera on player
+            camera.x = player.x - canvas.width / 2;
+            camera.y = player.y - canvas.height / 2;
+
+            // Optional: Clamp camera to level bounds
+            // if (camera.x < 0) camera.x = 0;
+            // if (camera.y < -200) camera.y = -200;
+        }
+
+        function updateHUD() {
+            scoreDisplay.textContent = `Score: ${score}`;
+            ringsDisplay.textContent = `Rings: ${ringsCollected}/${totalRings}`;
+        }
+
+        function die(reason) {
+            gameState = 'gameover';
+            document.getElementById('final-score').textContent = `Score: ${score}`;
+            
+            // Fetch dynamic game over text from Gemini
+            aiDeathText.innerText = "The Game Master is evaluating your failure...";
+            
+            let deathDescription = 'falling off the map into the endless void';
+            if (reason === 'spike') deathDescription = 'hitting a sharp stationary spike';
+            if (reason === 'saw') deathDescription = 'getting shredded by a spinning saw blade';
+
+            const prompt = `The player just died by ${deathDescription}. Their final score was ${score}. Give a funny, short 1-2 sentence game over message mocking or consoling them.`;
+            fetchGeminiText(prompt).then(text => {
+                aiDeathText.innerText = text;
+            });
+
+            gameOverScreen.classList.remove('hidden');
+            hud.classList.add('hidden');
+            if (window.innerWidth < 768) mobileControls.classList.add('hidden');
+        }
+
+        function win() {
+            gameState = 'victory';
+            score += 500; // Time bonus or clear bonus could be added
+            
+            // Fetch dynamic victory text from Gemini
+            aiWinText.innerText = "The Game Master is preparing your reward...";
+            const prompt = `The player just won the level by collecting all rings and entering the portal! Their final score was ${score}. Give a short, triumphant 1-2 sentence congratulation celebrating their bouncy skills.`;
+            fetchGeminiText(prompt).then(text => {
+                aiWinText.innerText = text;
+            });
+
+            victoryScreen.classList.remove('hidden');
+            hud.classList.add('hidden');
+            if (window.innerWidth < 768) mobileControls.classList.add('hidden');
+        }
+
+        function startGame() {
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            victoryScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            
+            if (window.innerWidth < 768) {
+                mobileControls.classList.remove('hidden');
+            }
+
+            score = 0;
+            loadLevel();
+            gameState = 'playing';
+            
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+
+            // Update
+            player.update(keys);
+            checkCollisions();
+            
+            rings.forEach(r => r.update());
+            portal.update();
+            movingObstacles.forEach(m => m.update());
+            
+            updateCamera();
+
+            // Render
+            // Clear sky background
+            ctx.fillStyle = '#87CEEB';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw clouds (simple background decoration)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            const parallaxX = camera.x * 0.2; // Move slower than camera
+            ctx.beginPath();
+            ctx.arc(200 - parallaxX % 800, 150, 40, 0, Math.PI * 2);
+            ctx.arc(240 - parallaxX % 800, 150, 50, 0, Math.PI * 2);
+            ctx.arc(280 - parallaxX % 800, 150, 40, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw game objects
+            platforms.forEach(p => p.draw(ctx, camera.x, camera.y));
+            spikes.forEach(s => s.draw(ctx, camera.x, camera.y));
+            movingObstacles.forEach(m => m.draw(ctx, camera.x, camera.y));
+            portal.draw(ctx, camera.x, camera.y);
+            rings.forEach(r => r.draw(ctx, camera.x, camera.y));
+            player.draw(ctx, camera.x, camera.y);
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // Initial render (just background and UI)
+        ctx.fillStyle = '#87CEEB';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+    </script>
+</body>
+</html>
